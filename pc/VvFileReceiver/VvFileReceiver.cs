@@ -367,9 +367,8 @@ namespace VvFileReceiver
                 Log.Write("自动发现开启失败：" + ex.Message);
             }
 
-            Notify(
-                "VVFile 接收器已启动",
-                string.Format("保存到 {0}\r\n手机端会自动发现这台电脑", opts.Dir));
+            // 开机自启时不再弹「已启动」横幅：每次登录都弹一条属于噪音。
+            // 状态看托盘图标与日志；真出问题（端口占用等）仍然会通知。
         }
 
         private ContextMenuStrip BuildMenu()
