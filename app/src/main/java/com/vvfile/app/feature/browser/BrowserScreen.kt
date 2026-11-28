@@ -108,6 +108,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vvfile.app.BuildConfig
 import com.vvfile.app.R
+import com.vvfile.app.core.format.SizeFormatter
 import com.vvfile.app.core.io.RootStaging
 import com.vvfile.app.core.path.PathUtils
 import com.vvfile.app.core.result.ConflictPolicy
@@ -1819,14 +1820,17 @@ private fun OperationProgressDialog(operation: OperationUiState, onCancel: () ->
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = if (operation.totalItems > 0) {
-                            stringResource(
+                        text = when {
+                            // 压缩/解压有字节数，显示「已处理 / 总大小」比条数直观
+                            operation.totalBytes > 0 ->
+                                "${SizeFormatter.format(operation.processedBytes)} / " +
+                                    SizeFormatter.format(operation.totalBytes)
+                            operation.totalItems > 0 -> stringResource(
                                 R.string.ui_ops_progress_items,
                                 operation.processedItems,
                                 operation.totalItems,
                             )
-                        } else {
-                            ""
+                            else -> ""
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

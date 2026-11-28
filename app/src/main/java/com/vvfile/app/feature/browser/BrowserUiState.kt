@@ -124,6 +124,9 @@ data class OperationUiState(
     val currentName: String = "",
     val processedItems: Int = 0,
     val totalItems: Int = 0,
+    /** 已处理 / 总共字节数；压缩解压时用来显示「12.3 MB / 88.0 MB」。 */
+    val processedBytes: Long = 0L,
+    val totalBytes: Long = 0L,
     val preparing: Boolean = true,
 )
 

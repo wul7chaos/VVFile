@@ -614,7 +614,13 @@ class LocalFileOperator(
                     isDirectory = entry.isDirectory,
                     policy = policy,
                     tracker = tracker,
-                    write = { output -> ZipEntryReader.open(archive, entry, password).use { it.copyTo(output) } },
+                    // 必须自己拷：`copyTo` 是一次性黑盒，字节数不进进度，
+                    // 百分比会一直停在 0% 直到整包结束
+                    write = { output ->
+                        ZipEntryReader.open(archive, entry, password).use {
+                            copyStream(it, output, entry.name, tracker)
+                        }
+                    },
                     succeeded = succeeded,
                     skipped = skipped,
                     failures = failures,
@@ -652,7 +658,9 @@ class LocalFileOperator(
                     isDirectory = entry.isDirectory,
                     policy = policy,
                     tracker = tracker,
-                    write = { output -> zip.getInputStream(entry).use { it.copyTo(output) } },
+                    write = { output ->
+                        zip.getInputStream(entry).use { copyStream(it, output, entry.name, tracker) }
+                    },
                     succeeded = succeeded,
                     skipped = skipped,
                     failures = failures,
@@ -691,7 +699,9 @@ class LocalFileOperator(
                         isDirectory = entry.isDirectory,
                         policy = policy,
                         tracker = tracker,
-                        write = { output -> session.open(entry.name).use { it.copyTo(output) } },
+                        write = { output ->
+                            session.open(entry.name).use { copyStream(it, output, entry.name, tracker) }
+                        },
                         succeeded = succeeded,
                         skipped = skipped,
                         failures = failures,
@@ -925,11 +935,23 @@ class LocalFileOperator(
         private var bytes = 0L
         private var items = 0
         private var lastEmitAt = 0L
+        private var lastEmitBytes = 0L
 
+        /**
+         * 「时间」「字节」「第一块」三个触发条件，谁先到算谁。
+         *
+         * 只看时间不够：几百兆的包在网络盘上读得慢，80 ms 内可能一个字节都没动；
+         * 反过来小文件一秒拷完，如果只看时间会出现「一格没走直接满格」。
+         * 所以：第一块立刻报一次（让进度条马上离开 0%），之后按「总量的 1%」或
+         * 80 ms 报一次。
+         */
         suspend fun emit(name: String, force: Boolean = false) {
             val now = System.currentTimeMillis()
-            if (!force && now - lastEmitAt < EMIT_INTERVAL_MS) return
+            val firstChunk = lastEmitBytes == 0L && bytes > 0L
+            val enoughBytes = bytes - lastEmitBytes >= emitStepBytes()
+            if (!force && !firstChunk && !enoughBytes && now - lastEmitAt < EMIT_INTERVAL_MS) return
             lastEmitAt = now
+            lastEmitBytes = bytes
             report(
                 OperationProgress(
                     phase = OperationPhase.RUNNING,
@@ -941,6 +963,10 @@ class LocalFileOperator(
                 ),
             )
         }
+
+        /** 步长取总量的 1%，夹在 1 字节与 [MAX_EMIT_BYTES] 之间。 */
+        private fun emitStepBytes(): Long =
+            if (totalBytes <= 0L) MAX_EMIT_BYTES else (totalBytes / 100).coerceIn(1L, MAX_EMIT_BYTES)
 
         suspend fun addBytes(count: Long, name: String = "") {
             bytes += count
@@ -978,6 +1004,9 @@ class LocalFileOperator(
     private companion object {
         const val BUFFER_SIZE = 64 * 1024
         const val EMIT_INTERVAL_MS = 80L
+
+        /** 进度上报的字节步长上限；总量的 1% 超过它时按它走。 */
+        const val MAX_EMIT_BYTES = 1024L * 1024
     }
 }
 

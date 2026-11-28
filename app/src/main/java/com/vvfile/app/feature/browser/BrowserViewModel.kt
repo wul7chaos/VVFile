@@ -980,6 +980,8 @@ class BrowserViewModel : ViewModel() {
                     currentName = progress.currentName,
                     processedItems = progress.processedItems,
                     totalItems = progress.totalItems,
+                    processedBytes = progress.processedBytes,
+                    totalBytes = progress.totalBytes,
                     preparing = progress.phase == OperationPhase.PREPARING,
                 ),
             )
