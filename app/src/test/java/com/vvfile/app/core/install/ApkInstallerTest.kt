@@ -109,6 +109,13 @@ class ApkInstallerTest {
     }
 
     @Test
+    fun `下载器加序号的 apk 也算安装包`() {
+        assertTrue(ApkInstaller.isApkFile("/sdcard/Download/xxx.apk.1"))
+        assertTrue(ApkInstaller.isApkFile("/sdcard/Download/xxx.apk.12"))
+        assertFalse(ApkInstaller.isApkFile("/sdcard/Download/a.zip.1"))
+    }
+
+    @Test
     fun `命令带 -r 覆盖安装并转义路径`() {
         assertEquals(
             "pm install -r '/sdcard/Download/a b.apk'",

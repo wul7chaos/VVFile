@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -19,8 +20,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vvfile.app.core.format.SizeFormatter
+import com.vvfile.app.core.install.InstallProgress
 import com.vvfile.app.core.install.InstallResult
 import com.vvfile.app.ui.theme.VVWarn
 
@@ -76,8 +80,85 @@ fun ApkActionDialog(
     )
 }
 
-/** 安装结果：成功/失败一句话 + `pm` 的原始输出。 */
+/**
+ * 安装进度：准备安装包 / 安装 / 收尾三段。
+ *
+ * `pm install` 全程不吐中间状态，所以「安装」这一段只能给不确定进度条；
+ * 复制阶段能按字节算，就显示真实百分比。没有取消按钮——`pm` 已经开始的事物
+ * 中断后要重新来过，还不如让它跑完。
+ */
 @Composable
+fun InstallProgressDialog(fileName: String, progress: InstallProgress) {
+    val percent = progress.fraction?.let { (it * 100f).toInt().coerceIn(0, 100) }
+    AlertDialog(
+        // 进行中不可点外部关闭，避免误触让人以为取消了
+        onDismissRequest = {},
+        shape = RectangleShape,
+        title = {
+            Column {
+                Text(
+                    text = fileName,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = progress.phase.label,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        text = {
+            Column {
+                if (percent == null) {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        progress = { progress.fraction ?: 0f },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = if (percent == null) {
+                            ""
+                        } else {
+                            "${SizeFormatter.format(progress.copiedBytes)} / " +
+                                SizeFormatter.format(progress.totalBytes)
+                        },
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = if (percent == null) "" else "$percent%",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+    )
+}
+
+/** 安装结果：成功/失败一句话 + `pm` 的原始输出。 */@Composable
 fun InstallResultDialog(
     fileName: String,
     result: InstallResult,

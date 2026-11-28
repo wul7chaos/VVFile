@@ -1,5 +1,7 @@
 package com.vvfile.app.core.format
 
+import com.vvfile.app.data.model.ApkNames
+
 /** 常见扩展名到 MIME 的映射；未知类型回退 application/octet-stream。 */
 object MimeTypes {
 
@@ -53,6 +55,9 @@ object MimeTypes {
     )
 
     fun forPath(path: String): String {
+        // 下载器改名后的安装包（`xxx.apk.1`）扩展名是数字，得先认出来，
+        // 否则交给系统安装器时会得到 octet-stream，安装器不接
+        if (ApkNames.isApkPath(path)) return APK_MIME
         val name = path.substringAfterLast('/')
         val dot = name.lastIndexOf('.')
         if (dot <= 0 || dot == name.lastIndex) return DEFAULT
@@ -65,4 +70,7 @@ object MimeTypes {
         forPath(path) == "application/javascript"
 
     const val DEFAULT = "application/octet-stream"
+
+    /** 安装包；`xxx.apk` 与 `xxx.apk.1` 共用。 */
+    const val APK_MIME = "application/vnd.android.package-archive"
 }

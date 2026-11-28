@@ -117,6 +117,8 @@ import com.vvfile.app.feature.archive.ArchivePasswordDialog
 import com.vvfile.app.data.model.SortField
 import com.vvfile.app.data.model.SortSpec
 import com.vvfile.app.core.install.ApkInstaller
+import com.vvfile.app.core.install.InstallPhase
+import com.vvfile.app.core.install.InstallProgress
 import com.vvfile.app.core.install.InstallResult
 import com.vvfile.app.core.script.ScriptEnv
 import com.vvfile.app.core.script.ScriptExecutionPrefs
@@ -249,6 +251,8 @@ fun BrowserScreen(
     var apkTarget by remember { mutableStateOf<Pair<PaneId, FileEntry>?>(null) }
     var installResult by remember { mutableStateOf<Pair<String, InstallResult>?>(null) }
     var installing by remember { mutableStateOf(false) }
+    /** 正在安装的进度；非空即表示有安装任务在跑，界面上显示进度条。 */
+    var installProgress by remember { mutableStateOf<Pair<String, InstallProgress>?>(null) }
 
     /**
      * 长按打开操作菜单（对齐 MT）：按下的条目已经在选区里就作用于整批，否则把它设为唯一选中项。
@@ -326,11 +330,17 @@ fun BrowserScreen(
                 Toast.makeText(context, "不是 APK 文件", Toast.LENGTH_SHORT).show()
             RootAccess.allowed() -> {
                 installing = true
+                installProgress = entry.name to InstallProgress(InstallPhase.STAGING)
                 scope.launch {
                     val outcome = withContext(Dispatchers.IO) {
-                        runCatching { ApkInstaller.installWithRoot(entry.path) }.getOrNull()
+                        runCatching {
+                            ApkInstaller.installWithRoot(entry.path) { progress ->
+                                installProgress = entry.name to progress
+                            }
+                        }.getOrNull()
                     }
                     installing = false
+                    installProgress = null
                     if (outcome != null) {
                         installResult = entry.name to outcome
                     } else {
@@ -754,6 +764,10 @@ fun BrowserScreen(
             result = result,
             onDismiss = { installResult = null },
         )
+    }
+
+    installProgress?.let { (name, progress) ->
+        InstallProgressDialog(fileName = name, progress = progress)
     }
 
     actionTarget?.let { target ->

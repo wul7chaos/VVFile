@@ -177,6 +177,14 @@ class ShellExecutor(
         /** 供测试直接拼命名空间命令，不用真的起进程。 */
         fun wrapInNamespace(command: String): String = NAMESPACE_PREFIX + SH_IN_NAMESPACE + " -c " + shellQuote(command)
 
+        /**
+         * root 通道真正执行的命令串（含命名空间包装），交给 `su -c` 用。
+         *
+         * 给那些需要自己起进程、自己控制 stdin/输出的调用方复用
+         * （比如 APK 安装时把安装包流式写进 `/data/local/tmp` 并报告字节进度）。
+         */
+        fun rootCommandLine(command: String): String = rootCommand(command)
+
         private const val SH_IN_NAMESPACE = "/system/bin/sh"
         private const val NSENTER_BINARY = "/system/bin/nsenter"
 

@@ -80,4 +80,13 @@ fun kindOf(isDirectory: Boolean, extension: String): FileKind = when {
     else -> FileKind.Unknown
 }
 
-fun kindOf(entry: FileEntry): FileKind = kindOf(entry.isDirectory, entry.extension)
+/**
+ * 按条目判类型。
+ *
+ * 比只看扩展名多一步：下载器改名后的安装包（`xxx.apk.1`）扩展名是数字，
+ * 但内容就是 APK，这里补上判断，否则它会显示成「未知文件」、也点不出「安装」。
+ */
+fun kindOf(entry: FileEntry): FileKind {
+    if (!entry.isDirectory && ApkNames.isApkName(entry.name)) return FileKind.Apk
+    return kindOf(entry.isDirectory, entry.extension)
+}
